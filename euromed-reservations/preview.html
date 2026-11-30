@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Euromed Réservations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday campus tool, institutional like ueuromed.org
+   IDEA the facilities office's day planning sheet: every space a row, every hour a column
+   PICTURE the live availability board for the chosen day; admin: bookings-per-day chart + heatmap
+   COLOUR white ground, Euromed blue #003882 dominant, Euromed green #0DB02B for free/confirm, amber for pending
+   TYPE Montserrat 800 (stand-in for Gotham, the site's face) + Montserrat 400/600
+   LAYOUT laptop: blue title band with day + category pickers, board left, booking panel sticky right; phone: band, board (scrolls sideways), panel */
+:root{color-scheme:light dark;--blue:#003882;--blue-d:#002a63;--green:#0DB02B;--amber:#E8A200;--red:#D23A3A;--bg:light-dark(#ffffff,#0a1324);--surface:light-dark(#f2f5fa,#111d33);--line:light-dark(#dbe2ee,#24324d);--ink:light-dark(#0d1b33,#e8edf6);--muted:light-dark(#56627a,#9ca8c0);--bl:light-dark(#003882,#8db4f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+.cap{display:block}.cap::first-letter{text-transform:uppercase}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1280px;margin-inline:auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.switch{background:#0d1b33;color:#fff;font-size:13px}
+.switch .wrap{display:flex;gap:12px;align-items:center;padding-block:8px;flex-wrap:wrap}
+.switch a{color:#fff;text-decoration:none;padding:4px 12px;border-radius:999px;border:1px solid #ffffff40}
+.switch a[aria-current]{background:#fff;color:#0d1b33;font-weight:700}
+.util{background:var(--blue-d);color:#fff;font-size:13px}
+.util .wrap{display:flex;justify-content:flex-end;gap:20px;padding-block:6px}
+.util a{color:#fff;text-decoration:none;opacity:.9}
+header.top{background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header.top .wrap{display:flex;align-items:center;gap:24px;padding-block:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--bl)}
+.logo svg{flex:none}
+.logo b{display:block;font-weight:800;font-size:15px;line-height:1.1}
+.logo small{display:block;font-size:13px;color:var(--muted)}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;padding:8px 12px;border-radius:10px}
+nav a:hover{background:var(--surface);color:var(--bl)}
+.pill{display:inline-block;background:var(--green);color:#fff;font-size:13px;font-weight:700;text-transform:uppercase;padding:3px 12px;border-radius:12px}
+.band{background:linear-gradient(120deg,var(--blue) 0%,#00489e 100%);color:#fff;padding-block:clamp(24px,3.5vw,44px)}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:10px 0 6px}
+.band p{margin:0;max-width:60ch;color:#dbe7fb}
+.pickers{display:flex;gap:18px 28px;flex-wrap:wrap;margin-top:22px;align-items:flex-end}
+.days,.cats{display:flex;gap:8px;flex-wrap:wrap}
+.day{background:#ffffff1a;border:1px solid #ffffff33;color:#fff;border-radius:12px;padding:6px 10px;min-width:62px;cursor:pointer;text-align:center;line-height:1.2}
+.day span,.day small{display:block;font-size:13px;opacity:.85;text-transform:capitalize}
+.day b{display:block;font-size:20px;font-weight:800}
+.day[aria-pressed=true],.chip[aria-pressed=true]{background:#fff;color:var(--blue);border-color:#fff}
+.chip{background:transparent;border:1px solid #ffffff66;color:#fff;border-radius:999px;padding:9px 16px;font-weight:600;font-size:14px;cursor:pointer;min-height:44px}
+.chip:hover,.day:hover{border-color:#fff}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;padding-block:28px 48px;align-items:start}
+h2{font-weight:800;font-size:22px;letter-spacing:-.01em;margin:0 0 4px;color:var(--bl)}
+.muted{color:var(--muted);font-size:14px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:10px 0 14px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1px solid var(--line)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:16px}
+.board{display:grid;grid-template-columns:200px repeat(14,minmax(46px,1fr));grid-auto-rows:58px;min-width:850px}
+.bh{font-size:13px;font-weight:700;color:var(--muted);display:flex;align-items:center;padding-left:6px;border-bottom:1px solid var(--line);background:var(--surface);height:36px}
+.board{grid-template-rows:36px}
+.corner,.vn{position:sticky;left:0;z-index:2}
+.vn{background:var(--bg);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 12px;line-height:1.2;display:flex;flex-direction:column;justify-content:center}
+.vn b{font-size:14px;font-weight:700}
+.vn small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell{border:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);margin:0;font-size:13px;font-weight:700}
+.free{background:var(--bg);color:color-mix(in srgb,var(--green) 40%,transparent);cursor:pointer}
+.free:hover,.free:focus-visible{background:color-mix(in srgb,var(--green) 14%,var(--bg));color:var(--green);outline:none}
+.free.sel{background:var(--green);color:#fff;box-shadow:inset 0 0 0 2px #fff}
+.free:disabled{color:transparent;background:repeating-linear-gradient(135deg,var(--surface) 0 6px,var(--bg) 6px 12px);cursor:not-allowed}
+.bk{display:flex;align-items:center;padding:4px;overflow:hidden}
+.bk span{border-radius:9px;height:100%;width:100%;display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.confirmed span{background:var(--blue);color:#fff}
+.pending span{background:repeating-linear-gradient(135deg,#fde7a8 0 8px,#fbd97a 8px 16px);color:#5a3d00}
+.mine span{background:var(--green);color:#fff}
+aside.panel{position:sticky;top:96px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px}
+aside h3{margin:0 0 6px;font-size:18px;font-weight:800;color:var(--bl)}
+.sum{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0 16px}
+.sum b{display:block;font-size:17px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+input,select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 20px;font-weight:700;cursor:pointer;min-height:44px}
+.btn.go{background:var(--green);color:#fff;width:100%;margin-top:18px}
+.btn.go:hover{background:#0a9524}
+.btn.ghost{background:transparent;border:1px solid var(--line);font-size:14px;padding:8px 14px}
+.err{color:var(--red);font-size:14px;margin:8px 0 0}
+.rules{margin:14px 0 0;padding-left:18px;font-size:14px;color:var(--muted)}
+.mine-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:14px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:4px;background:var(--bg)}
+.card b{font-size:16px}
+.st{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;justify-self:start}
+.st.confirmed{background:color-mix(in srgb,var(--green) 16%,var(--bg));color:light-dark(#08751d,#5fe07a)}
+.st.pending{background:color-mix(in srgb,var(--amber) 22%,var(--bg));color:light-dark(#7a5200,#f5c451)}
+.st.refused,.st.cancelled{background:color-mix(in srgb,var(--red) 14%,var(--bg));color:light-dark(#a51f1f,#ff8a8a)}
+section.more{padding-block:8px 56px}
+/* admin */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.kpi{background:#ffffff14;border:1px solid #ffffff2e;border-radius:16px;padding:14px 16px}
+.kpi small{display:block;font-size:13px;color:#dbe7fb}
+.kpi b{display:block;font-size:clamp(26px,3vw,36px);font-weight:800;line-height:1.15;white-space:nowrap}
+.kpi b.t{font-size:clamp(18px,1.8vw,22px);white-space:normal;line-height:1.2;padding-block:6px 4px}
+.kpi em{font-style:normal;font-size:13px;color:#b9f5c6}
+.agrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;padding-block:28px}
+.box{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--bg)}
+.fig{position:relative;min-height:280px;margin-top:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:600 13px Montserrat,system-ui,sans-serif;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.occ{display:grid;grid-template-columns:max-content minmax(0,1fr) 3.2em;gap:8px 12px;align-items:center;margin-top:14px;font-size:14px}
+.occ .bar{height:14px;border-radius:7px;background:var(--surface);overflow:hidden}
+.occ .bar i{display:block;height:100%;border-radius:7px}
+.occ .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.heat{display:grid;grid-template-columns:3em repeat(14,minmax(0,1fr));gap:3px;margin-top:14px;font-size:13px}
+.heat div{height:26px;border-radius:4px}
+.wide{grid-column:1/-1}
+.heat .l{aspect-ratio:auto;color:var(--muted);font-weight:600;display:flex;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:13px;color:var(--muted);font-weight:700;padding:10px 8px;border-bottom:1px solid var(--line)}
+td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td .acts{display:flex;gap:8px;flex-wrap:wrap}
+.ok{background:var(--green);color:#fff;font-size:14px;padding:8px 14px}
+.no{background:transparent;border:1px solid var(--red);color:var(--red);font-size:14px;padding:8px 14px}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+footer{background:var(--blue-d);color:#dbe7fb;font-size:14px}
+footer .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding-block:36px}
+footer b{color:#fff;display:block;margin-bottom:6px}
+footer p{margin:0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#0d1b33;color:#fff;padding:12px 20px;border-radius:12px;font-weight:600;font-size:14px;max-width:calc(100% - 32px);z-index:9}
+@media(max-width:980px){.main,.agrid{grid-template-columns:minmax(0,1fr)}aside.panel{position:static}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){nav{display:none}.board{grid-template-columns:150px repeat(14,minmax(44px,1fr));min-width:770px}footer .wrap{grid-template-columns:minmax(0,1fr)}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:600}}
+</style>
+</head>
+<body>
+<div class="switch"><div class="wrap"><span>Aperçu :</span><a href="#etudiant" id="sw-e">Site étudiant</a><a href="#admin" id="sw-a">Administration</a></div></div>
+<div class="util"><div class="wrap"><a href="https://ueuromed.org/fr">ueuromed.org</a><a href="#etudiant">Aide</a></div></div>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#etudiant" aria-label="Accueil réservations">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#003882"/><path d="M11 12h18v3.2H15v3.4h12v3.2H15v3.4h14V28H11z" fill="#fff"/><circle cx="31" cy="11" r="4" fill="#0DB02B"/></svg>
+    <span><b>Université Euromed de Fès</b><small id="sub">Réservations campus</small></span>
+  </a>
+  <nav id="nav-e"><a href="#planning">Planning</a><a href="#mes">Mes réservations</a><a href="#regles">Règlement</a></nav>
+  <nav id="nav-a" hidden><a href="#tableau">Tableau de bord</a><a href="#demandes">Demandes</a></nav>
+</div></header>
+
+<div id="view-e">
+  <section class="band"><div class="wrap">
+    <span class="pill">Espace étudiant</span>
+    <h1>Réserver une salle ou un terrain</h1>
+    <p id="free-line">Choisissez un jour, puis un créneau libre.</p>
+    <div class="pickers"><div class="days" id="days"></div><div class="cats" id="cats"></div></div>
+  </div></section>
+  <div class="wrap main" id="planning">
+    <div>
+      <h2 id="board-title">Planning</h2>
+      <div class="legend"><span><i style="background:var(--bg)"></i>Libre</span><span><i style="background:var(--blue)"></i>Réservé</span><span><i style="background:#fbd97a"></i>En attente de validation</span><span><i style="background:var(--green)"></i>Vos réservations</span></div>
+      <div class="scroll"><div class="board" id="board"></div></div>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+  <section class="more wrap" id="mes">
+    <h2>Mes réservations</h2>
+    <p class="muted">Connecté en tant que Yasmine B. · Filière Génie informatique</p>
+    <div class="mine-list" id="mine"></div>
+  </section>
+</div>
+
+<div id="view-a" hidden>
+  <section class="band"><div class="wrap" id="tableau">
+    <span class="pill">Administration</span>
+    <h1 id="a-title">Tableau de bord des réservations</h1>
+    <p id="a-sub"></p>
+    <div class="kpis" id="kpis"></div>
+  </div></section>
+  <div class="wrap agrid">
+    <div class="box"><h2 id="c1-title">Réservations par jour</h2><div class="legend"><span><i style="background:var(--blue)"></i>Salles de cours</span><span><i style="background:var(--green)"></i>Terrains de sport</span><span class="muted">14 derniers jours</span></div><div class="fig" id="daychart"></div></div>
+    <div class="box"><h2>Taux d'occupation par espace</h2><p class="muted">Heures réservées / heures d'ouverture (8h–22h), 14 derniers jours</p><div class="occ" id="occ"></div></div>
+    <div class="box wide"><h2 id="heat-title">Affluence par jour et heure</h2><p class="muted">Plus la case est foncée, plus l'espace est demandé</p><div class="heat" id="heat"></div></div>
+    <div class="box wide" id="demandes"><h2 id="pend-title">Demandes en attente</h2><div class="scroll" style="border:0"><table class="stack"><thead><tr><th>Étudiant</th><th>Espace</th><th>Date</th><th>Motif</th><th>Décision</th></tr></thead><tbody id="pend"></tbody></table></div></div>
+  </div>
+</div>
+
+<footer><div class="wrap">
+  <div><b>Université Euromed de Fès</b><p>Route Nationale Fès-Meknès, Fès</p></div>
+  <div><b>Contact</b><p>0538 90 90 00<br>contact@ueuromed.org</p></div>
+  <div id="regles"><b>Aperçu</b><p>Données d'exemple : les réservations et les noms sont fictifs.</p></div>
+</div></footer>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+const V=[
+ {id:'amphi',name:'Amphi A',cat:'salle',meta:'200 places · projecteur',cap:200},
+ {id:'b12',name:'Salle B12',cat:'salle',meta:'40 places',cap:40},
+ {id:'b14',name:'Salle B14',cat:'salle',meta:'40 places',cap:40},
+ {id:'c3',name:'Salle de réunion C3',cat:'salle',meta:'12 places · écran',cap:12},
+ {id:'l2',name:'Labo informatique L2',cat:'salle',meta:'30 postes',cap:30},
+ {id:'foot',name:'Terrain de football',cat:'football',meta:'Synthétique · 22 joueurs',cap:22},
+ {id:'basket',name:'Terrain de basketball',cat:'basketball',meta:'Extérieur · 10 joueurs',cap:10},
+ {id:'volley',name:'Terrain de volleyball',cat:'volleyball',meta:'Extérieur · 12 joueurs',cap:12},
+ {id:'padel1',name:'Padel 1',cat:'padel',meta:'Court vitré · 4 joueurs',cap:4},
+ {id:'padel2',name:'Padel 2',cat:'padel',meta:'Court vitré · 4 joueurs',cap:4}];
+const CATS=[['all','Tout'],['salle','Salles de cours'],['football','Football'],['basketball','Basketball'],['volleyball','Volleyball'],['padel','Padel']];
+const WHO=['Omar K.','Salma E.','Mehdi A.','Inès T.','Youssef R.','Club Robotique','BDE Euromed','Hamza L.','Kenza M.','Rania S.'];
+const MC=['Révision en groupe','Projet de fin d\'études','Réunion du club','Soutenance blanche','Atelier'];
+const MS=['Match entre amis','Entraînement','Tournoi inter-filières'];
+const STL={confirmed:'Confirmée',pending:'En attente',refused:'Refusée',cancelled:'Annulée'};
+const ME='Yasmine B.',MAXD={salle:3},HOURS=[...Array(14)].map((_,i)=>8+i);
+const $=q=>document.querySelector(q);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const day=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+o);return ymd(d)};
+const fmt=(iso,o)=>new Date(iso+'T12:00').toLocaleDateString('fr-FR',o);
+const TODAY=day(0),NOWH=new Date().getHours();
+const vB=Object.fromEntries(V.map(v=>[v.id,v]));
+const sport=b=>vB[b.venue].cat!=='salle';
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const live=b=>b.status==='confirmed'||b.status==='pending';
+let B=[],nid=1;
+const at=(v,d,h)=>B.find(b=>live(b)&&b.venue===v&&b.date===d&&h>=b.start&&h<b.start+b.dur);
+const freeRun=(v,d,h,max)=>{let n=0;while(n<max&&h+n<22&&!at(v,d,h+n))n++;return n};
+
+// shortcut: sample data generated in the browser, replace with the real database in the full build
+for(let o=-13;o<=6;o++){const d=day(o);for(const v of V){let h=8;while(h<22){const sp=v.cat!=='salle',p=sp?(h>=17?.55:.1):(h<13?.42:.22);if(rnd()<p){const dur=Math.min(22-h,sp?(rnd()<.7?1:2):pick([1,2,2,3]));B.push({id:nid++,venue:v.id,date:d,start:h,dur,who:pick(WHO),motif:pick(sp?MS:MC),n:Math.max(2,Math.round(rnd()*v.cap)),status:o<0?(rnd()<.06?'refused':'confirmed'):(rnd()<.22?'pending':'confirmed'),me:false});h+=dur}else h++}}}
+for(const [v,o,from,status,motif] of [['padel1',1,18,'confirmed','Match entre amis'],['b14',2,10,'pending','Révision en groupe']]){const d=day(o);let h=from;while(h<21&&at(v,d,h))h++;B.push({id:nid++,venue:v,date:d,start:h,dur:1,who:ME,motif,n:4,status,me:true})}
+
+const st={cat:'all',date:TODAY,slot:null,err:''};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,3200)};
+const when=b=>fmt(b.date,{weekday:'long',day:'numeric',month:'long'})+' · '+b.start+'h–'+(b.start+b.dur)+'h';
+
+function renderStudent(){
+  $('#days').innerHTML=[0,1,2,3,4,5,6].map(o=>{const d=day(o);return `<button class="day" data-date="${d}" aria-pressed="${d===st.date}"><span>${o?fmt(d,{weekday:'short'}):'Auj.'}</span><b>${fmt(d,{day:'numeric'})}</b><small>${fmt(d,{month:'short'})}</small></button>`}).join('');
+  $('#cats').innerHTML=CATS.map(([k,l])=>`<button class="chip" data-cat="${k}" aria-pressed="${k===st.cat}">${l}</button>`).join('');
+  const vs=V.filter(v=>st.cat==='all'||v.cat===st.cat);
+  let h='<div class="bh corner">Espace</div>'+HOURS.map(x=>`<div class="bh">${x}h</div>`).join(''),free=0;
+  for(const v of vs){
+    h+=`<div class="vn"><b>${v.name}</b><small>${v.meta}</small></div>`;
+    for(let x=8;x<22;){const b=at(v.id,st.date,x);
+      if(b){const span=b.start+b.dur-x,c=b.me?'mine':b.status;h+=`<div class="cell bk ${c}" style="grid-column:span ${span}" title="${esc(v.name)} ${b.start}h–${b.start+b.dur}h"><span>${b.me?'Vous':span<2?'':b.status==='pending'?'En attente':'Réservé'}</span></div>`;x+=span}
+      else{const past=st.date===TODAY&&x<=NOWH,sel=st.slot&&st.slot.v===v.id&&st.slot.h===x;if(!past)free++;h+=`<button class="cell free${sel?' sel':''}" data-v="${v.id}" data-h="${x}" ${past?'disabled':''} aria-label="${esc(v.name)}, ${x}h à ${x+1}h, libre">+</button>`;x++}}
+  }
+  $('#board').innerHTML=h;
+  $('#board-title').textContent='Planning du '+fmt(st.date,{weekday:'long',day:'numeric',month:'long'});
+  $('#free-line').textContent=free+' créneaux d\'une heure encore libres ce jour-là. Toute demande est validée par l\'administration.';
+  renderPanel();
+  const mine=B.filter(b=>b.me).sort((a,b)=>(a.date+pad(a.start)).localeCompare(b.date+pad(b.start)));
+  $('#mine').innerHTML=mine.length?mine.map(b=>`<div class="card"><span class="st ${b.status}">${STL[b.status]}</span><b>${esc(vB[b.venue].name)}</b><span class="muted cap">${when(b)}</span><span class="muted">${esc(b.motif)} · ${b.n} pers.</span>${live(b)?`<button class="btn ghost" data-cancel="${b.id}" style="justify-self:start;margin-top:6px">Annuler</button>`:''}</div>`).join(''):'<p class="empty">Aucune réservation pour le moment.</p>';
+}
+
+function renderPanel(){
+  const p=$('#panel');
+  if(!st.slot){p.innerHTML=`<h3>Votre demande</h3><p class="muted">Touchez un créneau libre <b style="color:var(--green)">+</b> dans le planning pour commencer.</p><ul class="rules"><li>Salles : 3 h maximum par demande.</li><li>Terrains : 2 h maximum, 1 réservation par jour.</li><li>Annulation possible jusqu'au début du créneau.</li></ul>`;return}
+  const v=vB[st.slot.v],max=freeRun(v.id,st.date,st.slot.h,MAXD[v.cat]||2);
+  p.innerHTML=`<h3>Votre demande</h3><div class="sum"><b>${esc(v.name)}</b><span class="muted cap">${fmt(st.date,{weekday:'long',day:'numeric',month:'long'})} · à partir de ${st.slot.h}h</span></div>
+  <form id="f" novalidate><label for="dur">Durée</label><select id="dur" name="dur">${[...Array(max)].map((_,i)=>`<option value="${i+1}">${i+1} h (${st.slot.h}h–${st.slot.h+i+1}h)</option>`).join('')}</select>
+  <label for="n">Nombre de personnes (max ${v.cap})</label><input id="n" name="n" type="number" min="1" max="${v.cap}" value="${Math.min(4,v.cap)}" inputmode="numeric">
+  <label for="motif">Motif</label><input id="motif" name="motif" maxlength="80" placeholder="${v.cat==='salle'?'Révision en groupe, réunion de club…':'Match entre amis, entraînement…'}">
+  ${st.err?`<p class="err">${st.err}</p>`:''}<button class="btn go">Envoyer la demande</button><button type="button" class="btn ghost" id="cancel-sel" style="width:100%;margin-top:8px">Changer de créneau</button></form>`;
+}
+
+function renderAdmin(){
+  const inR=(b,a,z)=>b.date>=day(a)&&b.date<=day(z)&&b.status!=='refused'&&b.status!=='cancelled';
+  const w=B.filter(b=>inR(b,-6,0)).length,pw=B.filter(b=>inR(b,-13,-7)).length,pend=B.filter(b=>b.status==='pending'&&b.date>=TODAY);
+  const todayH=B.filter(b=>b.date===TODAY&&live(b)).reduce((s,b)=>s+b.dur,0);
+  const occ=V.map(v=>({v,p:B.filter(b=>b.venue===v.id&&inR(b,-13,0)).reduce((s,b)=>s+b.dur,0)/(14*14)})).sort((a,b)=>b.p-a.p);
+  const ch=Math.round((w-pw)/Math.max(pw,1)*100);
+  $('#a-sub').textContent='Situation au '+fmt(TODAY,{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'. '+pend.length+' demandes attendent une décision.';
+  $('#kpis').innerHTML=[['Réservations (7 j)',w,(ch>=0?'+':'')+ch+' % vs semaine passée'],['En attente',pend.length,'à valider'],['Occupation aujourd\'hui',Math.round(todayH/(V.length*14)*100)+' %',todayH+' h réservées'],['Espace le plus demandé',occ[0].v.name.replace('Terrain de ',''),Math.round(occ[0].p*100)+' % d\'occupation']].map(([l,v,e])=>`<div class="kpi"><small>${l}</small><b${String(v).length>8?' class="t"':''}>${esc(v)}</b><em>${e}</em></div>`).join('');
+  const col=p=>p>.5?'var(--green)':'var(--blue)';
+  $('#occ').innerHTML=occ.map(({v,p})=>`<span>${esc(v.name)}</span><span class="bar"><i style="width:${Math.round(p*100)}%;background:${col(p)}"></i></span><span class="v">${Math.round(p*100)} %</span>`).join('');
+  const hm=[...Array(7)].map(()=>Array(14).fill(0));
+  for(const b of B)if(live(b))for(let h=b.start;h<b.start+b.dur;h++)hm[(new Date(b.date+'T12:00').getDay()+6)%7][h-8]++;
+  const mx=Math.max(...hm.flat());let best=[0,0];hm.forEach((r,i)=>r.forEach((c,j)=>{if(c>hm[best[0]][best[1]])best=[i,j]}));
+  const DN=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+  $('#heat').innerHTML='<span class="l"></span>'+HOURS.map(h=>`<span class="l">${h%2?'':h+'h'}</span>`).join('')+hm.map((r,i)=>`<span class="l">${DN[i]}</span>`+r.map((c,j)=>`<div title="${DN[i]} ${j+8}h : ${c} réservations" style="background:color-mix(in srgb,var(--blue) ${Math.round(c/mx*100)}%,var(--surface))"></div>`).join('')).join('');
+  $('#heat-title').textContent='Pic d\'affluence : '+['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'][best[0]]+' à '+(best[1]+8)+'h';
+  $('#pend-title').textContent='Demandes en attente ('+pend.length+')';
+  $('#pend').innerHTML=pend.length?pend.sort((a,b)=>(a.date+pad(a.start)).localeCompare(b.date+pad(b.start))).map(b=>`<tr><td data-l="Étudiant"><b>${esc(b.who)}</b></td><td data-l="Espace">${esc(vB[b.venue].name)}</td><td data-l="Date" style="white-space:nowrap">${fmt(b.date,{day:'numeric',month:'short'})} · ${b.start}h–${b.start+b.dur}h</td><td data-l="Motif">${esc(b.motif)}</td><td data-l="Décision"><div class="acts"><button class="btn ok" data-ok="${b.id}">Confirmer</button><button class="btn no" data-no="${b.id}">Refuser</button></div></td></tr>`).join(''):'<tr><td colspan="5" class="empty">Aucune demande en attente.</td></tr>';
+  drawDays();
+}
+
+const fig=$('#daychart');
+function drawDays(){
+  const W=fig.clientWidth,H=fig.clientHeight;if(!W)return;
+  const ds=[...Array(14)].map((_,i)=>{const d=day(i-13),bs=B.filter(b=>b.date===d&&b.status!=='refused'&&b.status!=='cancelled');return{d,s:bs.filter(sport).length,c:bs.filter(b=>!sport(b)).length}});
+  const tot=ds.reduce((a,x)=>a+x.s+x.c,0),sp=ds.reduce((a,x)=>a+x.s,0);
+  $('#c1-title').textContent='Les terrains de sport font '+Math.round(sp/tot*100)+' % des réservations';
+  const max=Math.ceil(Math.max(...ds.map(x=>x.s+x.c))/10)*10,L=30,R=4,T=18,Bm=40,bw=(W-L-R)/14,y=v=>T+(H-T-Bm)*(1-v/max);
+  let s=[0,max/2,max].map(t=>`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`).join('');
+  ds.forEach((x,i)=>{const cx=L+i*bw,g=Math.max(3,bw*.22),wd=bw-g;
+    s+=`<rect x="${cx+g/2}" y="${y(x.c)}" width="${wd}" height="${y(0)-y(x.c)}" fill="var(--blue)" rx="2"/><rect x="${cx+g/2}" y="${y(x.c+x.s)}" width="${wd}" height="${y(x.c)-y(x.c+x.s)-1}" fill="var(--green)" rx="2"/>`;
+    if(W>=520||i%2===1)s+=`<text x="${cx+bw/2}" y="${H-22}" text-anchor="middle">${fmt(x.d,{weekday:'narrow'})}</text><text x="${cx+bw/2}" y="${H-6}" text-anchor="middle">${fmt(x.d,{day:'numeric'})}</text>`;
+    if(W>=520)s+=`<text x="${cx+bw/2}" y="${y(x.c+x.s)-5}" text-anchor="middle" style="fill:var(--ink)">${x.s+x.c}</text>`});
+  fig.innerHTML=`<svg role="img" aria-label="Réservations par jour, salles et terrains">${s}</svg>`;
+}
+const ro=new ResizeObserver(drawDays);ro.observe(fig);
+
+function route(){
+  const a=location.hash==='#admin'||location.hash==='#tableau'||location.hash==='#demandes';
+  $('#view-e').hidden=a;$('#view-a').hidden=!a;$('#nav-e').hidden=a;$('#nav-a').hidden=!a;
+  $('#sub').textContent=a?'Administration des réservations':'Réservations campus';
+  $('#sw-e').toggleAttribute('aria-current',!a);$('#sw-a').toggleAttribute('aria-current',a);
+  a?renderAdmin():renderStudent();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.date){st.date=t.dataset.date;st.slot=null;renderStudent()}
+  else if(t.dataset.cat){st.cat=t.dataset.cat;renderStudent()}
+  else if(t.dataset.v){st.slot={v:t.dataset.v,h:+t.dataset.h};st.err='';renderStudent();if(innerWidth<=980)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(t.id==='cancel-sel'){st.slot=null;renderStudent()}
+  else if(t.dataset.cancel){const b=B.find(b=>b.id==t.dataset.cancel);b.status='cancelled';toast('Réservation annulée, le créneau est libéré.');renderStudent()}
+  else if(t.dataset.ok||t.dataset.no){const b=B.find(b=>b.id==(t.dataset.ok||t.dataset.no));b.status=t.dataset.ok?'confirmed':'refused';toast((t.dataset.ok?'Confirmée : ':'Refusée : ')+b.who+', '+vB[b.venue].name);renderAdmin()}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,v=vB[st.slot.v],dur=+f.dur.value,n=+f.n.value,motif=f.motif.value.trim();
+  st.err=!motif?'Indiquez le motif de la réservation.':!(n>=1&&n<=v.cap)?'Le nombre de personnes doit être entre 1 et '+v.cap+'.':freeRun(v.id,st.date,st.slot.h,dur)<dur?'Ce créneau vient d\'être pris, choisissez-en un autre.':'';
+  if(st.err)return renderPanel();
+  B.push({id:nid++,venue:v.id,date:st.date,start:st.slot.h,dur,who:ME,motif,n,status:'pending',me:true});
+  st.slot=null;toast('Demande envoyée. Vous serez notifiée dès sa validation.');renderStudent();
+});
+addEventListener('hashchange',route);route();
+}
+</script>
+</body>
+</html>
